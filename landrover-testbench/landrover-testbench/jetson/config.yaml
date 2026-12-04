@@ -1,0 +1,7 @@
+# Bench server settings
+http_port: 8080
+host: 0.0.0.0          # reachable from a laptop on the same network
+baud: 460800           # all ESP32 nodes
+log_dir: ../logs
+hb_always: false       # true = keep sending host heartbeat with no dashboard open (scripts / autonomy)
+exclude_ports: []      # e.g. ["/dev/ttyTHS0"] — ports never to probe

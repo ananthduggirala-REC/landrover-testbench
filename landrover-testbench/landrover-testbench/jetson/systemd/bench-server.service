@@ -1,0 +1,13 @@
+[Unit]
+Description=Land Robot bench server (ESP32 nodes + dashboard)
+After=network-online.target
+
+[Service]
+User=%i
+WorkingDirectory=/home/%i/landrover-testbench/jetson
+ExecStart=/usr/bin/python3 /home/%i/landrover-testbench/jetson/bench_server.py
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

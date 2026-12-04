@@ -1,0 +1,359 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Land Robot — Electronics Test Bench</title>
+<style>
+  :root{
+    --bg:#0f1216; --panel:#171b21; --panel2:#1e232b; --line:#2a313b; --ink:#e7ebf0; --mute:#8b96a5;
+    --ok:#3fb27f; --warn:#e0a33a; --bad:#e5534b; --acc:#4c9aff; --fl:#4c9aff; --rl:#3fb27f; --fr:#e0a33a; --rr:#c678dd;
+    --mono: ui-monospace, "JetBrains Mono", Consolas, monospace;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+  header{display:flex;align-items:center;gap:16px;padding:10px 16px;background:var(--panel);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5}
+  header h1{font-size:16px;margin:0;font-weight:650;letter-spacing:.2px}
+  header .sp{flex:1}
+  .pill{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:999px;background:var(--panel2);border:1px solid var(--line);font-size:12px;color:var(--mute)}
+  .dot{width:9px;height:9px;border-radius:50%;background:var(--mute);display:inline-block}
+  .dot.ok{background:var(--ok)} .dot.bad{background:var(--bad)} .dot.warn{background:var(--warn)}
+  button{background:var(--panel2);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:6px 12px;font:inherit;cursor:pointer}
+  button:hover{border-color:var(--acc)} button.on{background:var(--acc);border-color:var(--acc);color:#fff}
+  button.danger{background:var(--bad);border-color:var(--bad);color:#fff;font-weight:700}
+  button.big{padding:10px 22px;font-size:15px}
+  main{display:grid;grid-template-columns:repeat(12,1fr);gap:12px;padding:12px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px;min-width:0}
+  .card h2{font-size:13px;margin:0 0 10px;color:var(--mute);font-weight:600;text-transform:uppercase;letter-spacing:.6px;display:flex;align-items:center;gap:8px}
+  .c3{grid-column:span 3} .c4{grid-column:span 4} .c5{grid-column:span 5} .c6{grid-column:span 6} .c7{grid-column:span 7} .c8{grid-column:span 8} .c12{grid-column:span 12}
+  @media (max-width:1200px){ .c3,.c4,.c5{grid-column:span 6} .c7,.c8{grid-column:span 12} }
+  @media (max-width:760px){ main>.card{grid-column:span 12} }
+  table{width:100%;border-collapse:collapse;font-size:13px} td,th{padding:4px 6px;border-bottom:1px solid var(--line);text-align:left} th{color:var(--mute);font-weight:500}
+  .num{font-family:var(--mono);text-align:right}
+  .chips{display:flex;flex-wrap:wrap;gap:6px}
+  .chip{padding:4px 9px;border-radius:8px;border:1px solid var(--line);background:var(--panel2);font-size:12px}
+  .chip.ok{border-color:var(--ok);color:var(--ok)} .chip.bad{border-color:var(--bad);color:var(--bad)} .chip.warn{border-color:var(--warn);color:var(--warn)}
+  .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:6px 0}
+  .wheels{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+  .wheel{background:var(--panel2);border-radius:10px;padding:10px;border-top:3px solid var(--c)}
+  .wheel .nm{font-weight:700;font-size:15px}
+  .kv{display:flex;justify-content:space-between;font-size:12.5px;color:var(--mute)} .kv b{color:var(--ink);font-family:var(--mono);font-weight:500}
+  .bar{position:relative;height:10px;background:#0b0e12;border-radius:5px;overflow:hidden;margin:6px 0}
+  .bar>i{position:absolute;top:0;bottom:0;background:var(--c,var(--acc))}
+  .bar.center::after{content:"";position:absolute;left:50%;top:0;bottom:0;width:1px;background:var(--mute)}
+  input[type=range]{width:100%;accent-color:var(--acc)}
+  .slider{display:grid;grid-template-columns:34px 1fr 52px;gap:8px;align-items:center;font-size:13px}
+  .big-num{font-family:var(--mono);font-size:22px}
+  .muted{color:var(--mute);font-size:12px}
+  canvas{width:100%;display:block}
+  #events{font-family:var(--mono);font-size:12px;max-height:220px;overflow:auto;white-space:pre-wrap}
+  .us{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;text-align:center}
+  .us .col{height:110px;background:#0b0e12;border-radius:8px;position:relative;overflow:hidden}
+  .us .col i{position:absolute;bottom:0;left:0;right:0;background:var(--acc)}
+  .us .col .th{position:absolute;left:0;right:0;border-top:1px dashed var(--bad)}
+  .rcgrid{display:grid;grid-template-columns:56px 1fr 44px;gap:4px 8px;align-items:center;font-size:12px}
+  .banner{grid-column:span 12;padding:8px 12px;border-radius:10px;background:#3a2a10;border:1px solid var(--warn);color:#ffd791;display:none}
+</style>
+</head>
+<body>
+<header>
+  <h1>Land Robot · Electronics Test Bench</h1>
+  <span class="pill"><span class="dot" id="wsDot"></span><span id="wsTxt">connecting…</span></span>
+  <span class="pill" id="modePill">—</span>
+  <span class="pill"><span class="dot" id="hbDot"></span>host heartbeat</span>
+  <span class="sp"></span>
+  <span class="muted" id="logTxt"></span>
+  <button class="danger big" onclick="stopAll()" title="Space bar">STOP ALL</button>
+</header>
+
+<main>
+  <div class="banner" id="simBanner">SIMULATION — no hardware connected. Start the server without <code>--sim</code> to use the ESP32 nodes.</div>
+
+  <!-- nodes -->
+  <section class="card c4"><h2>Nodes</h2>
+    <table><thead><tr><th></th><th>Node</th><th>Port</th><th class="num">Age s</th><th>FW</th></tr></thead><tbody id="nodesBody"></tbody></table>
+  </section>
+
+  <!-- safety -->
+  <section class="card c8"><h2>Safety chain</h2>
+    <div class="chips" id="chips"></div>
+    <div class="row"><span class="muted">Motor fault:</span> <b id="faultTxt">—</b>
+      <button onclick="send('motor','CLEAR')">Clear fault</button>
+      <span class="muted" style="margin-left:12px">Power trip:</span> <b id="tripTxt">—</b>
+      <button onclick="send('power','RESET')">Reset trip</button></div>
+  </section>
+
+  <!-- control -->
+  <section class="card c5"><h2>Control</h2>
+    <div class="row">
+      <span class="muted">Mode</span>
+      <button data-mode="HOLD" onclick="setMode('HOLD')">HOLD</button>
+      <button data-mode="TEST" onclick="setMode('TEST')">TEST</button>
+      <button data-mode="AUTO" onclick="setMode('AUTO')">AUTO</button>
+      <span class="muted">MANUAL = radio SWC</span>
+    </div>
+    <div class="row">
+      <button id="armBtn" onclick="toggleArm()">ARM</button>
+      <span class="muted" id="armHint">Host arming works in TEST/AUTO on the bench build.</span>
+    </div>
+    <div id="testCtl">
+      <div class="muted" style="margin:8px 0 4px">TEST — duty per channel (−100…100 %)</div>
+      <div id="sliders"></div>
+      <div class="row">
+        <button onclick="zeroSliders()">All 0</button>
+        <select id="sweepCh"><option value="0">FL</option><option value="1">RL</option><option value="2">FR</option><option value="3">RR</option><option value="all">All</option></select>
+        <button onclick="runSweep()">Fan / LED sweep</button>
+        <button onclick="runDirection()">Direction check</button>
+      </div>
+    </div>
+    <div id="autoCtl">
+      <div class="muted" style="margin:8px 0 4px">AUTO — velocity command (bench: needs STOP line HIGH)</div>
+      <div class="slider"><span>v</span><input id="vS" type="range" min="-50" max="50" value="0"><span class="num" id="vT">0.00</span></div>
+      <div class="slider"><span>ω</span><input id="wS" type="range" min="-120" max="120" value="0"><span class="num" id="wT">0.00</span></div>
+    </div>
+  </section>
+
+  <!-- wheels -->
+  <section class="card c7"><h2>Wheel channels</h2>
+    <div class="wheels" id="wheels"></div>
+  </section>
+
+  <!-- power -->
+  <section class="card c4"><h2>Power node · BTS7960 IS currents</h2>
+    <div id="currents"></div>
+    <div class="kv"><span>Motor bus</span><b id="vbus">—</b></div>
+    <div class="kv"><span>Limits peak / cont / total / t</span><b id="lims">—</b></div>
+    <div class="row">
+      <button onclick="benchLimits()">Bench limits (fans)</button>
+      <button onclick="robotLimits()">Robot limits</button>
+      <button onclick="send('power','ZERO')" title="all drivers idle">Zero offsets</button>
+    </div>
+  </section>
+
+  <!-- battery -->
+  <section class="card c4"><h2>Battery / RPS · INA226</h2>
+    <div class="row" style="gap:22px">
+      <div><div class="muted">Voltage</div><div class="big-num" id="batV">—</div></div>
+      <div><div class="muted">Current</div><div class="big-num" id="batI">—</div></div>
+      <div><div class="muted">Power</div><div class="big-num" id="batW">—</div></div>
+    </div>
+    <div class="kv"><span>Charge used</span><b id="batAh">—</b></div>
+    <div class="row"><button onclick="send('sensor','RESETAH')">Reset Ah</button></div>
+  </section>
+
+  <!-- ultrasonics -->
+  <section class="card c4"><h2>Ultrasonics · STOP line <span class="dot" id="stopDot"></span></h2>
+    <div class="us" id="us"></div>
+    <div class="row"><span class="muted">Stop distance</span>
+      <input id="stopCm" type="number" value="35" min="10" max="200" style="width:70px;background:var(--panel2);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:4px">
+      <button onclick="send('sensor','CFG stop_cm '+document.getElementById('stopCm').value)">Set</button></div>
+  </section>
+
+  <!-- charts -->
+  <section class="card c8"><h2>Last 30 s — duty, current, speed</h2>
+    <canvas id="chDuty" height="110"></canvas>
+    <canvas id="chAmp" height="110"></canvas>
+    <canvas id="chSpd" height="110"></canvas>
+    <div class="muted">FL <b style="color:var(--fl)">■</b> RL <b style="color:var(--rl)">■</b> FR <b style="color:var(--fr)">■</b> RR <b style="color:var(--rr)">■</b></div>
+  </section>
+
+  <!-- imu + gps -->
+  <section class="card c4"><h2>IMU · GPS</h2>
+    <canvas id="compass" height="150"></canvas>
+    <div class="kv"><span>Roll / pitch / yaw °</span><b id="imuTxt">—</b></div>
+    <div class="kv"><span>GPS fix / sats / HDOP</span><b id="gpsFix">—</b></div>
+    <div class="kv"><span>Lat, lon</span><b id="gpsPos">—</b></div>
+  </section>
+
+  <!-- RC -->
+  <section class="card c4"><h2>Radio · FS-iA10B iBUS</h2>
+    <div class="rcgrid" id="rc"></div>
+  </section>
+
+  <!-- vision -->
+  <section class="card c4"><h2>Vision · D435i + YOLO</h2>
+    <div class="row" style="gap:22px">
+      <div><div class="muted">FPS</div><div class="big-num" id="visFps">—</div></div>
+      <div><div class="muted">Objects</div><div class="big-num" id="visN">—</div></div>
+      <div><div class="muted">Nearest</div><div class="big-num" id="visNear">—</div></div>
+    </div>
+    <table><thead><tr><th>Class</th><th class="num">Conf</th><th class="num">Dist m</th></tr></thead><tbody id="visBody"></tbody></table>
+  </section>
+
+  <!-- bench node -->
+  <section class="card c4" id="benchCard"><h2>Bench ESP32 · blink test</h2>
+    <div class="row" id="benchLeds"></div>
+    <div class="kv"><span>Fan</span><b id="benchFan">—</b></div>
+    <div class="row">
+      <button onclick="send('bench','AUTO 1')">Auto</button>
+      <button onclick="send('bench','PATTERN 0')">Chase</button><button onclick="send('bench','PATTERN 1')">Count</button>
+      <button onclick="send('bench','FAN 0')">Fan 0</button><button onclick="send('bench','FAN 50')">50</button><button onclick="send('bench','FAN 100')">100</button>
+    </div>
+  </section>
+
+  <!-- events -->
+  <section class="card c8"><h2>Events</h2><div id="events"></div></section>
+</main>
+
+<script>
+const CH = ["FL","RL","FR","RR"], COL = ["--fl","--rl","--fr","--rr"].map(v=>getComputedStyle(document.documentElement).getPropertyValue(v).trim());
+const CIRC = 0.31416;
+const RC_NAMES = ["CH1 turn","CH2 fwd","CH3","CH4","CH5 KILL","CH6 mode","CH7 ARM","CH8","CH9","CH10"];
+let ws, S = null, connected = false;
+const hist = {t:[], duty:[[],[],[],[]], amp:[[],[],[],[]], spd:[[],[],[],[]]};
+const $ = id => document.getElementById(id);
+
+// ---------- build static parts ----------
+$("sliders").innerHTML = CH.map((c,i)=>`<div class="slider"><span style="color:${COL[i]}">${c}</span>
+  <input type="range" min="-100" max="100" value="0" id="d${i}" oninput="dutyChanged(${i})"><span class="num" id="dT${i}">0 %</span></div>`).join("");
+$("wheels").innerHTML = CH.map((c,i)=>`<div class="wheel" style="--c:${COL[i]}"><div class="nm">${c}</div>
+  <div class="bar center"><i id="wb${i}"></i></div>
+  <div class="kv"><span>duty</span><b id="wd${i}">—</b></div><div class="kv"><span>target m/s</span><b id="wt${i}">—</b></div>
+  <div class="kv"><span>speed m/s</span><b id="ws${i}">—</b></div><div class="kv"><span>rpm</span><b id="wr${i}">—</b></div>
+  <div class="kv"><span>counts</span><b id="wc${i}">—</b></div><div class="kv"><span>current A</span><b id="wa${i}">—</b></div></div>`).join("");
+$("currents").innerHTML = CH.map((c,i)=>`<div class="kv"><span style="color:${COL[i]}">${c}</span><b id="ia${i}">—</b></div><div class="bar" style="--c:${COL[i]}"><i id="ib${i}" style="left:0"></i></div>`).join("");
+$("us").innerHTML = ["FL","FR","RL","RR"].map((c,i)=>`<div><div class="col"><i id="usb${i}"></i><div class="th" id="ust${i}"></div></div><div class="muted">${c}</div><b id="usv${i}" class="num">—</b></div>`).join("");
+$("rc").innerHTML = RC_NAMES.map((n,i)=>`<span class="muted">${n}</span><div class="bar center"><i id="rcb${i}"></i></div><span class="num" id="rcv${i}">—</span>`).join("");
+
+// ---------- websocket ----------
+function connect(){
+  ws = new WebSocket((location.protocol==="https:"?"wss://":"ws://") + location.host + "/ws");
+  ws.onopen = ()=>{connected=true; setConn()};
+  ws.onclose = ()=>{connected=false; setConn(); setTimeout(connect, 1000)};
+  ws.onmessage = ev => { const m = JSON.parse(ev.data);
+    if (m.type==="state"){ S=m; render(); }
+    else if (m.type==="result" && !m.ok) logLocal("✗ "+m.line+": "+m.msg); };
+}
+function setConn(){ $("wsDot").className="dot "+(connected?"ok":"bad"); $("wsTxt").textContent = connected?"server connected":"server offline"; }
+setInterval(()=>{ if (connected) ws.send(JSON.stringify({type:"ping"})); }, 200);
+function send(node, line){ if (connected) ws.send(JSON.stringify({type:"cmd", node, line})); }
+let localLog=[]; function logLocal(s){ localLog.push(s); localLog=localLog.slice(-20); }
+
+// ---------- commands ----------
+const motor = () => S && S.nodes.motor && S.nodes.motor.data || {};
+function setMode(m){ zeroSliders(); send("motor","MODE "+m); }
+function toggleArm(){ send("motor", motor().arm ? "ARM 0" : "ARM 1"); }
+function stopAll(){ zeroSliders(); $("vS").value=0; $("wS").value=0; send("motor","STOP"); send("bench","FAN 0"); sweepAbort=true; }
+document.addEventListener("keydown", e=>{ if (e.code==="Space" && e.target.tagName!=="INPUT"){ e.preventDefault(); stopAll(); }});
+function dutyChanged(i){ const v=+$("d"+i).value; $("dT"+i).textContent=v+" %"; send("motor",`DUTY ${i} ${(v/100).toFixed(2)}`); }
+function zeroSliders(){ for(let i=0;i<4;i++){ $("d"+i).value=0; $("dT"+i).textContent="0 %"; } send("motor","DUTYALL 0 0 0 0"); }
+function setSlider(i,v){ $("d"+i).value=v; dutyChanged(i); }
+let sweepAbort=false;
+async function runSeq(chs, steps, ms){
+  sweepAbort=false;
+  for (const v of steps){ if (sweepAbort) return; chs.forEach(i=>setSlider(i,v)); await new Promise(r=>setTimeout(r,ms)); }
+  chs.forEach(i=>setSlider(i,0));
+}
+function selCh(){ const v=$("sweepCh").value; return v==="all"?[0,1,2,3]:[+v]; }
+function runSweep(){ runSeq(selCh(), [20,40,60,80,100,60,30,0,-30,-60,0], 2500); }
+function runDirection(){ (async()=>{ for(const i of [0,1,2,3]){ await runSeq([i],[20,0,-20,0],1500); if(sweepAbort) return; } })(); }
+["vS","wS"].forEach(id=>$(id).addEventListener("input",()=>{ const v=$("vS").value/100, w=$("wS").value/100;
+  $("vT").textContent=v.toFixed(2)+" m/s"; $("wT").textContent=w.toFixed(2)+" rad/s"; send("motor",`VEL ${v.toFixed(2)} ${w.toFixed(2)}`); }));
+setInterval(()=>{ if (motor().mode==="AUTO") send("motor",`VEL ${($("vS").value/100).toFixed(2)} ${($("wS").value/100).toFixed(2)}`); }, 250);
+function benchLimits(){ ["CFG ipeak 1.0","CFG icont 0.6","CFG itotal 3.0","CFG tpeak 3000"].forEach(l=>send("power",l)); }
+function robotLimits(){ ["CFG ipeak 10","CFG icont 6.5","CFG itotal 36","CFG tpeak 3000"].forEach(l=>send("power",l)); }
+
+// ---------- render ----------
+const f = (x,d=2)=> (x===undefined||x===null||isNaN(x)) ? "—" : (+x).toFixed(d);
+function chip(label, state){ return `<span class="chip ${state}">${label}</span>`; }
+function render(){
+  $("simBanner").style.display = S.server.sim ? "block" : "none";
+  $("hbDot").className = "dot " + (S.server.hb ? "ok" : "bad");
+  $("logTxt").textContent = S.server.log ? "log: " + S.server.log.split("/").pop() : "";
+  // nodes
+  const names = ["motor","sensor","power","bench"];
+  $("nodesBody").innerHTML = names.map(n=>{ const x=S.nodes[n]; if(!x) return `<tr><td><span class="dot"></span></td><td>${n}</td><td class="muted">not seen</td><td></td><td></td></tr>`;
+    return `<tr><td><span class="dot ${x.online?"ok":"bad"}"></span></td><td>${n}</td><td class="muted">${x.port||""}</td><td class="num">${f(x.age,1)}</td><td class="muted">${(x.data&&x.data.fw)||x.boot||""}</td></tr>`; }).join("")
+    + (S.gps ? `<tr><td><span class="dot ${S.gps.age<3?"ok":"bad"}"></span></td><td>gps</td><td class="muted">NMEA</td><td class="num">${f(S.gps.age,1)}</td><td></td></tr>` : "");
+  const m = motor(), p = (S.nodes.power||{}).data||{}, s = (S.nodes.sensor||{}).data||{};
+  const mOn = S.nodes.motor && S.nodes.motor.online;
+  // header mode
+  $("modePill").textContent = mOn ? `${m.mode}${m.arm?" · ARMED":""}${m.bench?" · bench build":""}` : "motor node offline";
+  document.querySelectorAll("[data-mode]").forEach(b=>b.classList.toggle("on", b.dataset.mode===m.mode));
+  $("armBtn").textContent = m.arm ? "DISARM" : "ARM"; $("armBtn").classList.toggle("on", !!m.arm);
+  $("testCtl").style.opacity = m.mode==="TEST" ? 1 : .4; $("autoCtl").style.opacity = m.mode==="AUTO" ? 1 : .4;
+  // safety chips
+  const pOn = S.nodes.power && S.nodes.power.online, sOn = S.nodes.sensor && S.nodes.sensor.online;
+  $("chips").innerHTML = [
+    chip("Motor bus "+(m.bus?"ON":"OFF"), !mOn?"":m.bus?"ok":"warn"),
+    chip("Path "+(m.stop?"clear":"BLOCKED"), !mOn?"":m.stop?"ok":"warn"),
+    chip("Bumper "+(m.bmp?"HIT":"ok"), !mOn?"":m.bmp?"bad":"ok"),
+    chip("Radio "+(m.rc?"link":"none"), !mOn?"":m.rc?"ok":"warn"),
+    chip("RC KILL "+(m.kill?"ACTIVE":"off"), !mOn?"":m.kill?"bad":"ok"),
+    chip("Host HB "+(m.hb?"ok":"lost"), !mOn?"":m.hb?"ok":"warn"),
+    chip(m.arm?"ARMED":"disarmed", !mOn?"":m.arm?"warn":""),
+    chip("Driver EN "+(m.en?"HIGH":"low"), !mOn?"":m.en?"warn":""),
+    chip("Power node "+(pOn?(p.ok?"OK":"TRIPPED"):"offline"), !pOn?"":p.ok?"ok":"bad"),
+    chip("STOP out "+(s.stop?"HIGH":"LOW"), !sOn?"":s.stop?"ok":"warn"),
+  ].join("");
+  $("faultTxt").textContent = m.fault || "none"; $("tripTxt").textContent = p.trip || "none";
+  // wheels
+  const w = m.w || [[0,0,0,0],[0,0,0,0],[0,0,0,0],[0,0,0,0]], I = p.i || [0,0,0,0];
+  for (let i=0;i<4;i++){ const d=w[i][0];
+    const b=$("wb"+i); b.style.left = d>=0?"50%":(50+d*50)+"%"; b.style.width = Math.abs(d)*50+"%";
+    $("wd"+i).textContent = f(d*100,0)+" %"; $("wt"+i).textContent=f(w[i][1]); $("ws"+i).textContent=f(w[i][2]);
+    $("wr"+i).textContent = f(w[i][2]/CIRC*60,0); $("wc"+i).textContent = w[i][3]; $("wa"+i).textContent = f(I[i],3);
+    const lim = (p.lim&&p.lim[0]) || 10; $("ia"+i).textContent = f(I[i],3)+" A"; $("ib"+i).style.width = Math.min(100, I[i]/(lim*1.2)*100)+"%";
+  }
+  $("vbus").textContent = p.vbus!==undefined ? f(p.vbus)+" V" : "—";
+  $("lims").textContent = p.lim ? `${p.lim[0]} / ${p.lim[1]} / ${p.lim[2]} A / ${p.lim[3]} ms` : "—";
+  // battery
+  const bat = s.bat || [0]; if (bat[0]) { $("batV").textContent=f(bat[1])+" V"; $("batI").textContent=f(bat[2])+" A"; $("batW").textContent=f(bat[1]*bat[2],1)+" W"; $("batAh").textContent=f(bat[3],3)+" Ah"; }
+  else { ["batV","batI","batW","batAh"].forEach(id=>$(id).textContent = sOn?"no INA226":"—"); }
+  // ultrasonics
+  const us = s.us||[0,0,0,0], usf = s.usf||[0,0,0,0], th = +$("stopCm").value;
+  $("stopDot").className = "dot " + (!sOn?"":(s.stop?"ok":"bad"));
+  for (let i=0;i<4;i++){ const cm=us[i]; $("usb"+i).style.height = Math.min(100,cm/300*100)+"%";
+    $("usb"+i).style.background = usf[i]?"var(--bad)":(cm>0&&cm<th&&i<2?"var(--warn)":"var(--acc)");
+    $("ust"+i).style.bottom = (th/300*100)+"%"; $("usv"+i).textContent = usf[i]?"fault":(cm>0?f(cm,0)+" cm":"no echo"); }
+  // IMU / GPS
+  const imu = s.imu||[0]; $("imuTxt").textContent = imu[0] ? `${f(imu[1],1)} / ${f(imu[2],1)} / ${f(imu[3],1)}` : (sOn?"IMU off":"—");
+  drawCompass(imu[0]?imu[3]:null);
+  if (S.gps){ $("gpsFix").textContent = `${S.gps.fix} / ${S.gps.sats} / ${f(S.gps.hdop,1)}`; $("gpsPos").textContent = S.gps.lat!=null?`${f(S.gps.lat,6)}, ${f(S.gps.lon,6)}`:"—"; }
+  // RC
+  const ch = m.ch||[]; for (let i=0;i<10;i++){ const v=ch[i]||0, d=v?(v-1500)/500:0, b=$("rcb"+i);
+    b.style.left = d>=0?"50%":(50+d*50)+"%"; b.style.width=Math.abs(d)*50+"%"; $("rcv"+i).textContent = v||"—"; }
+  // vision
+  const V = S.vision; if (V){ $("visFps").textContent=f(V.fps,1); $("visN").textContent=V.count??"—"; $("visNear").textContent = V.nearest!=null?f(V.nearest,2)+" m":"—";
+    $("visBody").innerHTML = (V.dets||[]).slice(0,8).map(d=>`<tr><td>${d.cls}</td><td class="num">${f(d.conf,2)}</td><td class="num">${d.dist!=null?f(d.dist,2):"—"}</td></tr>`).join("");
+    if (V.age>2) $("visFps").textContent="stale"; }
+  // bench node
+  const bn = (S.nodes.bench||{}).data; $("benchCard").style.opacity = bn?1:.45;
+  if (bn){ $("benchLeds").innerHTML = [0,1,2,3].map(i=>`<span class="dot ${(bn.leds>>i)&1?"ok":""}" style="width:16px;height:16px"></span>`).join(""); $("benchFan").textContent = bn.fan+" % "+(bn.auto?"(auto)":""); }
+  // events
+  const ev = (S.events||[]).map(e=>`${new Date(e.ts*1000).toLocaleTimeString()}  ${e.src.padEnd(7)} ${e.msg}`).concat(localLog);
+  const box=$("events"), atBottom = box.scrollTop+box.clientHeight >= box.scrollHeight-5;
+  box.textContent = ev.join("\n"); if (atBottom) box.scrollTop = box.scrollHeight;
+  // history
+  hist.t.push(S.t); for(let i=0;i<4;i++){ hist.duty[i].push(w[i][0]*100); hist.amp[i].push(I[i]); hist.spd[i].push(w[i][2]); }
+  while (hist.t.length && S.t - hist.t[0] > 30){ hist.t.shift(); for(let i=0;i<4;i++){ hist.duty[i].shift(); hist.amp[i].shift(); hist.spd[i].shift(); } }
+  drawChart("chDuty", hist.duty, "duty %", -100, 100);
+  drawChart("chAmp", hist.amp, "current A", 0, null);
+  drawChart("chSpd", hist.spd, "speed m/s", null, null);
+}
+
+function drawChart(id, series, label, lo, hi){
+  const c=$(id), dpr=devicePixelRatio||1, W=c.clientWidth, H=110; c.width=W*dpr; c.height=H*dpr;
+  const g=c.getContext("2d"); g.scale(dpr,dpr); g.clearRect(0,0,W,H);
+  const all = series.flat(); if (!all.length) return;
+  let mn = lo!==null?lo:Math.min(0,...all), mx = hi!==null?hi:Math.max(...all, mn+0.01);
+  if (hi===null) mx = mx + (mx-mn)*0.1;
+  const L=44, R=W-6, T=8, B=H-18, n=hist.t.length, t0=hist.t[0], t1=Math.max(hist.t[n-1], t0+1);
+  g.strokeStyle="#2a313b"; g.fillStyle="#8b96a5"; g.font="11px system-ui"; g.lineWidth=1;
+  [mn,(mn+mx)/2,mx].forEach(v=>{ const y=B-(v-mn)/(mx-mn)*(B-T); g.beginPath(); g.moveTo(L,y); g.lineTo(R,y); g.stroke(); g.fillText(v.toFixed(Math.abs(mx)<5?2:0), 2, y+4); });
+  g.fillText(label, L+4, H-4);
+  series.forEach((s,i)=>{ g.strokeStyle=COL[i]; g.lineWidth=1.5; g.beginPath();
+    s.forEach((v,k)=>{ const x=L+(hist.t[k]-t0)/(t1-t0)*(R-L), y=B-(v-mn)/(mx-mn)*(B-T); k?g.lineTo(x,y):g.moveTo(x,y); }); g.stroke(); });
+}
+function drawCompass(yaw){
+  const c=$("compass"), dpr=devicePixelRatio||1, W=c.clientWidth, H=150; c.width=W*dpr; c.height=H*dpr;
+  const g=c.getContext("2d"); g.scale(dpr,dpr); const cx=W/2, cy=H/2, r=60;
+  g.strokeStyle="#2a313b"; g.lineWidth=2; g.beginPath(); g.arc(cx,cy,r,0,7); g.stroke();
+  g.fillStyle="#8b96a5"; g.font="11px system-ui"; g.textAlign="center"; [["N",0],["E",90],["S",180],["W",270]].forEach(([t,a])=>{ const q=a*Math.PI/180; g.fillText(t, cx+Math.sin(q)*(r+10), cy-Math.cos(q)*(r+10)+4); });
+  if (yaw===null) return; const q=yaw*Math.PI/180;
+  g.strokeStyle="#4c9aff"; g.lineWidth=3; g.beginPath(); g.moveTo(cx,cy); g.lineTo(cx+Math.sin(q)*r*.85, cy-Math.cos(q)*r*.85); g.stroke();
+}
+connect();
+</script>
+</body>
+</html>

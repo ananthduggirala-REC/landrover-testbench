@@ -1,0 +1,10 @@
+# Optional fixed names. The server finds nodes by their telemetry, so these are only
+# for humans and for scripts. CP2102 boards often share the serial "0001", so the rules
+# key on the USB hub port path. Get yours with:
+#   udevadm info -q property -n /dev/ttyUSB0 | grep ID_PATH=
+# then replace the ID_PATH values below and run:
+#   sudo cp 99-landrover.rules /etc/udev/rules.d/ && sudo udevadm control --reload && sudo udevadm trigger
+SUBSYSTEM=="tty", ENV{ID_PATH}=="platform-3610000.usb-usb-0:2.1:1.0", SYMLINK+="esp_motor"
+SUBSYSTEM=="tty", ENV{ID_PATH}=="platform-3610000.usb-usb-0:2.2:1.0", SYMLINK+="esp_sensor"
+SUBSYSTEM=="tty", ENV{ID_PATH}=="platform-3610000.usb-usb-0:2.3:1.0", SYMLINK+="esp_power"
+SUBSYSTEM=="tty", ENV{ID_PATH}=="platform-3610000.usb-usb-0:2.4:1.0", SYMLINK+="gps"
