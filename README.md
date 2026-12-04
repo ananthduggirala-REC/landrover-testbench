@@ -139,8 +139,8 @@ The directory structure above is the intended repository organisation. File loca
 Clone the repository and enter its root directory.
 
 ```bash
-git clone <repository-url>
-cd <repository-directory>
+git clone https://github.com
+cd landrover-testbench
 ```
 
 Install the required Jetson dependencies:
